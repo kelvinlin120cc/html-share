@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="zh">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>HTML 分享工具</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo">🔗</span>
+      <div>
+        <h1>HTML 分享工具</h1>
+        <span class="sub">局域网选文件 · Cloudflared 隧道外网访问</span>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <span id="domainBadge" class="badge badge-warn">未配置域名</span>
+      <button id="btnSettings" class="btn btn-ghost">⚙ 设置</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <!-- 左：文件浏览（远程访问时整个面板隐藏） -->
+    <section class="panel browser" id="browserPanel">
+      <div class="panel-head">
+        <h2>📁 浏览本地文件</h2>
+      </div>
+      <div class="crumbs" id="crumbs"></div>
+      <div class="filelist" id="filelist">
+        <div class="empty">加载中…</div>
+      </div>
+    </section>
+
+    <!-- 中：创建分享 -->
+    <section class="panel composer">
+      <div class="panel-head"><h2>🚀 创建分享</h2></div>
+      <div class="share-form">
+        <div class="upload-zone" id="uploadZone">
+          <div class="upload-icon">📤</div>
+          <div class="upload-text">拖拽 HTML 文件到此处<br>或点击选择文件/文件夹</div>
+          <div class="upload-hint">支持上传整个文件夹（HTML + CSS/JS/图片）</div>
+          <input type="file" id="fileInput" multiple accept=".html,.htm,.css,.js,.png,.jpg,.jpeg,.gif,.svg,.webp,.ico,.woff,.woff2,.ttf,.json,.txt" hidden>
+          <input type="file" id="folderInput" webkitdirectory directory multiple hidden>
+          <div class="upload-btns">
+            <button type="button" class="btn btn-sm" id="btnSelectFiles">选择文件</button>
+            <button type="button" class="btn btn-sm" id="btnSelectFolder">选择文件夹</button>
+          </div>
+        </div>
+        <div class="upload-list" id="uploadList" hidden></div>
+        <label class="field">
+          <span>已选文件</span>
+          <div id="selectedFile" class="selected-file none">尚未选择 HTML 文件</div>
+        </label>
+        <label class="field">
+          <span>标题（可选）</span>
+          <input type="text" id="inpTitle" placeholder="默认使用文件名">
+        </label>
+        <label class="field">
+          <span>访问密码（可选）</span>
+          <input type="password" id="inpPassword" placeholder="留空则任何人可访问">
+        </label>
+        <label class="field">
+          <span>有效期（可选）</span>
+          <select id="selExpire">
+            <option value="0">永久有效</option>
+            <option value="1">1 小时</option>
+            <option value="6">6 小时</option>
+            <option value="24">1 天</option>
+            <option value="168">7 天</option>
+            <option value="720">30 天</option>
+          </select>
+        </label>
+        <button id="btnShare" class="btn btn-primary btn-block" disabled>生成分享链接</button>
+        <div class="form-tip">
+          <strong>分享规则</strong>
+          <ul>
+            <li>本地选择：以 HTML 所在<b>整个文件夹</b>为根目录，相对 CSS / JS / 图片正常加载</li>
+            <li>上传文件：以所选文件/文件夹结构为准，相对路径自动解析</li>
+            <li>链接形如 <code>/s/&lt;随机 id&gt;/</code>，不暴露本地路径</li>
+            <li>停止分享后链接立即失效（外网返回 404）</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- 右：分享列表 -->
+    <section class="panel shares">
+      <div class="panel-head"><h2>📋 当前分享</h2></div>
+      <div class="sharelist" id="sharelist">
+        <div class="empty">暂无分享</div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 设置弹窗 -->
+  <div class="modal" id="settingsModal" hidden>
+    <div class="modal-card">
+      <h3>⚙ 设置</h3>
+      <label class="field">
+        <span>对外域名（Cloudflared 绑定的域名）</span>
+        <input type="text" id="cfgDomain" placeholder="如：share.goodinsight.online">
+        <small>不含 https://，用于拼接分享链接</small>
+      </label>
+      <div class="two-col">
+        <label class="field">
+          <span>管理端口</span>
+          <input type="number" id="cfgAdminPort" placeholder="8787">
+        </label>
+        <label class="field">
+          <span>公共端口（隧道指向）</span>
+          <input type="number" id="cfgPublicPort" placeholder="8788">
+        </label>
+      </div>
+      <p class="hint">🔒 公共端口只服务 <code>/s/:id/</code> 分享内容；管理界面不会被隧道暴露。端口修改后需重启应用。</p>
+      <div class="modal-actions">
+        <button class="btn btn-ghost" id="btnCloseSettings">取消</button>
+        <button class="btn btn-primary" id="btnSaveSettings">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 二维码弹窗 -->
+  <div class="modal" id="qrModal" hidden>
+    <div class="modal-card qr-card">
+      <h3>扫码打开</h3>
+      <img id="qrImg" alt="二维码" width="240" height="240">
+      <div class="qr-url" id="qrUrl"></div>
+      <div class="modal-actions">
+        <button class="btn btn-primary" id="btnCloseQr">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" hidden></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
