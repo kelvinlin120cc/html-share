@@ -1,6 +1,21 @@
 'use strict';
 
 const $ = (sel) => document.querySelector(sel);
+
+// ---------- Icons (Lucide-style, 1.75px stroke) ----------
+const ICON = {
+  monitor: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="3" rx="1"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/></svg>',
+  drive:   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" x2="2" y1="12" y2="12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/><line x1="6" x2="6.01" y1="16" y2="16"/><line x1="10" x2="10.01" y1="16" y2="16"/></svg>',
+  arrowUp: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" x2="12" y1="19" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>',
+  folder:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"/></svg>',
+  fileCode:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="m10 12-2 2 2 2"/><path d="m14 12 2 2-2 2"/></svg>',
+  x:       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>',
+  star:    '<svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>',
+  starOutline: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>',
+  list:    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" x2="21" y1="6" y2="6"/><line x1="8" x2="21" y1="12" y2="12"/><line x1="8" x2="21" y1="18" y2="18"/><line x1="3" x2="3.01" y1="6" y2="6"/><line x1="3" x2="3.01" y1="12" y2="12"/><line x1="3" x2="3.01" y1="18" y2="18"/></svg>',
+  upload:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>',
+  lock:    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>',
+};
 const state = {
   config: { domain: '', adminPort: 8787, publicPort: 8788 },
   cwd: null,          // 当前浏览目录（null = 盘符列表）
@@ -127,7 +142,7 @@ function renderCrumbs(data) {
   box.innerHTML = '';
   const root = document.createElement('span');
   root.className = 'crumb';
-  root.textContent = '💻 此电脑';
+  root.innerHTML = ICON.monitor + ' 此电脑';
   root.onclick = () => browse('');
   box.appendChild(root);
 
@@ -160,27 +175,27 @@ function renderFileList(data) {
       return;
     }
     data.drives.forEach((d) => {
-      const row = mkRow('💾', d, 'dir');
+      const row = mkRow(ICON.drive, d, 'dir');
       row.onclick = () => browse(d);
       list.appendChild(row);
     });
     return;
   }
 
-  if (data.parent !== undefined) {
-    const up = mkRow('⬆', '.. 上级目录', 'dir');
-    up.onclick = () => browse(data.parent || '');
+  if (data.parent !== null && data.parent !== undefined) {
+    const up = mkRow(ICON.arrowUp, '.. 上级目录', 'dir');
+    up.onclick = () => browse(data.parent);
     list.appendChild(up);
   }
 
   (data.dirs || []).forEach((d) => {
-    const row = mkRow('📁', d.name, 'dir');
+    const row = mkRow(ICON.folder, d.name, 'dir');
     row.onclick = () => browse(d.path);
     list.appendChild(row);
   });
 
   (data.files || []).forEach((f) => {
-    const row = mkRow('📄', f.name, 'file');
+    const row = mkRow(ICON.fileCode, f.name, 'file');
     const tag = document.createElement('span');
     tag.className = 'tag';
     tag.textContent = 'HTML';
@@ -203,7 +218,8 @@ function mkRow(ico, name, kind) {
   row.className = 'row ' + kind;
   const i = document.createElement('span');
   i.className = 'ico';
-  i.textContent = ico;
+  if (ico.startsWith('<svg')) i.innerHTML = ico;
+  else i.textContent = ico;
   const n = document.createElement('span');
   n.className = 'name';
   n.textContent = name;
@@ -268,7 +284,7 @@ function renderUploadList() {
     html += '<div class="upload-item">' +
       '<span class="fname">' + escapeHtml(item.relPath) + '</span>' +
       '<span class="fsize">' + fmtSize(item.file.size) + '</span>' +
-      '<span class="fdel" data-idx="' + idx + '">⊗</span>' +
+      '<span class="fdel" data-idx="' + idx + '">' + ICON.x + '</span>' +
       '</div>';
   });
   box.innerHTML = html;
@@ -358,6 +374,10 @@ async function createShare() {
     await loadShares();
     if (!r.share.url) {
       toast('已创建分享，但尚未配置域名，请到「设置」填写', 'err');
+    } else if (r.reused) {
+      try { await navigator.clipboard.writeText(r.share.url); } catch (e) {}
+      window.prompt('该文件已有分享，已复用原链接（已复制）：', r.share.url);
+      toast('已复用原有分享链接', 'ok');
     } else {
       toast('分享已创建', 'ok');
     }
@@ -384,14 +404,14 @@ async function loadShares() {
     const rest = r.shares.filter((s) => !s.favorite)
       .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
 
-    if (favs.length) box.appendChild(renderSection('fav', '⭐ 收藏', favs));
+    if (favs.length) box.appendChild(renderSection('fav', '收藏', favs));
     if (favs.length && rest.length) {
       const hr = document.createElement('div');
       hr.className = 'section-divider';
       box.appendChild(hr);
     }
     if (rest.length) {
-      box.appendChild(renderSection('normal', favs.length ? '📋 其他分享' : '📋 全部分享', rest));
+      box.appendChild(renderSection('normal', favs.length ? '其他分享' : '全部分享', rest));
     }
   } catch (e) {
     box.innerHTML = '<div class="err-box">' + e.message + '</div>';
@@ -438,7 +458,7 @@ function renderShare(s) {
   const star = document.createElement('button');
   star.type = 'button';
   star.className = 'star-btn' + (s.favorite ? ' on' : '');
-  star.textContent = s.favorite ? '★' : '☆';
+  star.innerHTML = s.favorite ? ICON.star : ICON.starOutline;
   star.title = s.favorite ? '取消收藏' : '收藏';
   star.setAttribute('aria-label', star.title);
   star.onclick = (e) => {
@@ -452,8 +472,8 @@ function renderShare(s) {
   const meta = document.createElement('div');
   meta.className = 'st-meta';
   let chips = '<span class="chip">' + fmtTime(s.createdAt) + '</span>';
-  if (s.source === 'upload') chips += '<span class="chip">📤 上传</span>';
-  if (s.hasPassword) chips += '<span class="chip pw">🔒 密码</span>';
+  if (s.source === 'upload') chips += '<span class="chip up">上传</span>';
+  if (s.hasPassword) chips += '<span class="chip pw">密码</span>';
   if (s.expireAt) {
     chips += '<span class="chip ' + (s.expired ? 'exp' : '') + '">' +
       (s.expired ? '已过期' : '至 ' + fmtTime(s.expireAt)) + '</span>';

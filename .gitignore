@@ -12,7 +12,8 @@ node_modules/
 *.yarn-debug.log*
 *.yarn-error.log*
 .pnpm-debug.log*
-package-lock.json   # 如需锁定版本，可注释掉此条；或使用 pnpm-lock.yaml
+# 如需锁定依赖版本，可注释掉以下行；或改用 pnpm-lock.yaml
+package-lock.json
 
 # ----------------------------------------------------------------------
 #  2. 运行时数据（每台服务器独立，随本地状态变化，不要入库）
@@ -42,7 +43,7 @@ scripts/__pycache__/
 
 # ----------------------------------------------------------------------
 #  4. 本地配置（可选忽略：域名/端口等按服务器调整）
-#  如需所有环境统一端口设置，可在下方用 # 注释掉以下两行。
+#  如需所有部署环境统一设置，可在下方用 # 注释掉 data/config.json 这行。
 # ----------------------------------------------------------------------
 data/config.json
 
@@ -65,7 +66,7 @@ $RECYCLE.BIN/
 # Linux
 *~
 
-# VS Code
+# VS Code / JetBrains
 .vscode/*
 !.vscode/settings.json
 !.vscode/tasks.json
@@ -88,4 +89,5 @@ $RECYCLE.BIN/
 *.tmp
 *.bak
 *.cache
-data/_*.ps1    # html-share-stop.bat 运行时产生的临时 PowerShell 脚本
+# html-share-stop.bat 等脚本运行时产生的临时 PowerShell 文件
+data/_*.ps1

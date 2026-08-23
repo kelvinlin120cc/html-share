@@ -75,9 +75,12 @@ function browse(dirPath) {
   dirs.sort((a, b) => a.name.localeCompare(b.name, 'zh'));
   files.sort((a, b) => a.name.localeCompare(b.name, 'zh'));
 
-  // 计算父目录；到盘符根（如 D:\）时 parent 置 null，前端可回到盘符列表
+  // 计算父目录：
+  // - 普通子目录 → 上一级路径
+  // - 盘符根（如 D:\，path.dirname 等于自身）→ ''（空串代表回到盘符/根列表）
+  // - 初始盘符列表视图（current 为 null）由上方早返回，parent 为 null
   const parentCandidate = path.dirname(abs);
-  const parent = parentCandidate === abs ? null : parentCandidate;
+  const parent = parentCandidate === abs ? '' : parentCandidate;
 
   return { current: abs, parent, dirs, files };
 }

@@ -1,0 +1,5 @@
+{
+  "domain": "share.goodinsight.online",
+  "adminPort": 8787,
+  "publicPort": 8788
+}

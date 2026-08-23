@@ -3,13 +3,15 @@ const fs = require('fs');
 const path = require('path');
 const express = require('express');
 const QRCode = require('qrcode');
-const multer = require('multer');
 const store = require('./store');
 const { browse } = require('./fsbrowse');
 const { hashPassword } = require('./auth');
 const { uniqueId } = require('./ids');
+const { uploadTmp, publishUploadedFiles } = require('./editorShare');
 
 const UI_DIR = path.join(__dirname, '..', 'ui');
+const EDITOR_DIR = path.join(__dirname, '..', 'ui', 'editor');
+const GRAPESJS_DIR = path.join(__dirname, '..', 'node_modules', 'grapesjs', 'dist');
 const UPLOADS_DIR = path.join(__dirname, '..', 'data', 'uploads');
 
 // 检测是否为远程访问（通过 cloudflared 隧道进来的请求会带有 cf-connecting-ip header）
@@ -17,26 +19,6 @@ const UPLOADS_DIR = path.join(__dirname, '..', 'data', 'uploads');
 function isRemoteAccess(req) {
   return !!(req.headers['cf-connecting-ip'] || req.headers['cf-ipcountry'] || req.headers['cf-ray']);
 }
-
-// 上传存储：先存到临时位置，创建分享时再移动到最终目录
-const uploadTmp = multer({
-  storage: multer.diskStorage({
-    destination: (req, file, cb) => {
-      fs.mkdirSync(UPLOADS_DIR, { recursive: true });
-      cb(null, UPLOADS_DIR);
-    },
-    filename: (req, file, cb) => {
-      // multer 1.x 的 originalname 按 latin1 存储原始字节
-      // 浏览器发送的中文文件名通常是 UTF-8 编码
-      // 用 Buffer 从 latin1 还原原始字节再按 utf8 解码
-      const name = Buffer.from(file.originalname, 'latin1').toString('utf8');
-      file.originalname = name;
-      // 临时文件用时间戳+随机串避免重名
-      cb(null, Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '-' + name);
-    }
-  }),
-  limits: { fileSize: 50 * 1024 * 1024 }
-});
 
 function buildPublicUrl(cfg, id) {
   const domain = (cfg.domain || '').trim().replace(/^https?:\/\//, '').replace(/\/+$/, '');
@@ -68,6 +50,11 @@ function createAdminApp() {
 
   // 静态 UI
   app.use('/', express.static(UI_DIR, { index: 'index.html' }));
+
+  // 可视化编辑器：前端 + GrapesJS 资源
+  app.get('/editor', (req, res) => res.redirect('/editor/'));
+  app.use('/vendor/grapesjs', express.static(GRAPESJS_DIR));
+  app.use('/editor', express.static(EDITOR_DIR, { index: 'index.html' }));
 
   // 读取配置
   app.get('/api/config', (req, res) => {
@@ -107,6 +94,56 @@ function createAdminApp() {
     }
   });
 
+  // ---------- 可视化编辑器（仅局域网；远程访问被拒绝） ----------
+  // 目录浏览：复用 browse，允许在服务器磁盘上浏览
+  app.get('/api/editor/tree', (req, res) => {
+    if (isRemoteAccess(req)) {
+      return res.status(403).json({ ok: false, error: '远程访问时不能浏览服务器磁盘，请使用「打开本机文件」' });
+    }
+    try {
+      const result = browse(req.query.path || '');
+      res.json({ ok: true, ...result });
+    } catch (e) {
+      res.status(400).json({ ok: false, error: '无法访问该目录：' + e.message });
+    }
+  });
+
+  // 读取服务器文件
+  app.get('/api/editor/file', (req, res) => {
+    if (isRemoteAccess(req)) return res.status(403).json({ ok: false, error: '远程访问时不能读取服务器磁盘' });
+    const p = String(req.query.path || '');
+    if (!p) return res.status(400).json({ ok: false, error: '缺少 path' });
+    if (!path.isAbsolute(p)) return res.status(400).json({ ok: false, error: '仅支持绝对路径' });
+    try {
+      const stat = fs.statSync(p);
+      if (!stat.isFile()) return res.status(400).json({ ok: false, error: '所选不是文件' });
+      res.json({ ok: true, path: p, content: fs.readFileSync(p, 'utf-8') });
+    } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
+  });
+
+  // 写回覆盖服务器文件（写前复制 .bak 备份）
+  app.post('/api/editor/file', (req, res) => {
+    if (isRemoteAccess(req)) return res.status(403).json({ ok: false, error: '远程访问时不能写服务器磁盘' });
+    const { path: p, content } = req.body || {};
+    if (!p || content === undefined) return res.status(400).json({ ok: false, error: 'path and content required' });
+    if (!path.isAbsolute(p)) return res.status(400).json({ ok: false, error: '仅支持绝对路径' });
+    try {
+      if (fs.existsSync(p)) fs.copyFileSync(p, p + '.bak-' + Date.now());
+      fs.writeFileSync(p, content, 'utf-8');
+      res.json({ ok: true, path: p, bytes: Buffer.byteLength(content, 'utf-8') });
+    } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
+  });
+
+  // 编辑器发布：复用统一分享流程（沙盒上传到 data/uploads），返回外网链接
+  app.post('/api/editor/publish', uploadTmp.array('files', 100), (req, res) => {
+    try {
+      const result = publishUploadedFiles(req.files, {
+        title: req.body.title, password: req.body.password, expireHours: Number(req.body.expireHours)
+      });
+      res.json(result);
+    } catch (e) { res.status(e.status || 500).json({ ok: false, error: e.message }); }
+  });
+
   // 分享列表
   app.get('/api/shares', (req, res) => {
     const cfg = store.getConfig();
@@ -135,6 +172,14 @@ function createAdminApp() {
 
     const rootDir = path.dirname(filePath);
     const entry = path.basename(filePath);
+
+    // 同一路径已有未过期的本地分享 → 直接复用原链接，不重复生成
+    const existing = store.findShareByPath(rootDir, entry);
+    if (existing) {
+      const cfg0 = store.getConfig();
+      return res.json({ ok: true, reused: true, share: shareView(cfg0, existing) });
+    }
+
     const title = String(req.body.title || '').trim() || entry;
 
     let salt = null;
@@ -166,65 +211,12 @@ function createAdminApp() {
 
   // 上传文件创建分享（支持多文件、文件夹结构）
   app.post('/api/upload', uploadTmp.array('files', 100), (req, res) => {
-    if (!req.files || !req.files.length) {
-      return res.status(400).json({ ok: false, error: '未收到任何文件' });
-    }
-
-    const htmlFiles = req.files.filter((f) => {
-      const ext = path.extname(f.originalname).toLowerCase();
-      return ext === '.html' || ext === '.htm';
-    });
-    if (!htmlFiles.length) {
-      req.files.forEach((f) => { try { fs.unlinkSync(f.path); } catch (e) {} });
-      return res.status(400).json({ ok: false, error: '必须至少上传一个 .html/.htm 文件' });
-    }
-
-    let entryFile = htmlFiles.find((f) => {
-      const base = path.basename(f.originalname).toLowerCase();
-      return base === 'index.html' || base === 'index.htm';
-    }) || htmlFiles[0];
-
-    const id = uniqueId(store.hasShare);
-    const shareDir = path.join(UPLOADS_DIR, id);
-    fs.mkdirSync(shareDir, { recursive: true });
-
-    for (const f of req.files) {
-      const relPath = f.originalname || path.basename(f.path);
-      const target = path.join(shareDir, relPath);
-      fs.mkdirSync(path.dirname(target), { recursive: true });
-      try {
-        fs.renameSync(f.path, target);
-      } catch (e) {
-        fs.copyFileSync(f.path, target);
-        fs.unlinkSync(f.path);
-      }
-    }
-
-    const entryRel = entryFile.originalname;
-    const title = (String(req.body.title || '').trim()) || entryFile.originalname;
-
-    let salt = null, hash = null;
-    const password = String(req.body.password || '');
-    if (password) {
-      const h = hashPassword(password);
-      salt = h.salt; hash = h.hash;
-    }
-
-    let expireAt = null;
-    const expireHours = Number(req.body.expireHours);
-    if (expireHours && expireHours > 0) {
-      expireAt = Date.now() + expireHours * 3600 * 1000;
-    }
-
-    const share = {
-      id, title, rootDir: shareDir, entry: entryRel,
-      salt, hash, expireAt, createdAt: Date.now(),
-      favorite: false, favoritedAt: null,
-      source: 'upload'
-    };
-    store.addShare(share);
-
-    res.json({ ok: true, share: shareView(store.getConfig(), share) });
+    try {
+      const result = publishUploadedFiles(req.files, {
+        title: req.body.title, password: req.body.password, expireHours: Number(req.body.expireHours)
+      });
+      res.json(result);
+    } catch (e) { res.status(e.status || 500).json({ ok: false, error: e.message }); }
   });
 
   // 收藏 / 取消收藏（不传 favorite 则切换）

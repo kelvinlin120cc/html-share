@@ -1,0 +1,53 @@
+# ======================================================================
+#  html-share .gitattributes
+#  控制 Git 换行符转换 & 差异对比行为
+#  优先级高于全局 core.autocrlf 设置，保证跨平台提交一致性。
+# ======================================================================
+
+# 所有文本文件：入库/工作区统一换行处理策略
+* text=auto eol=lf
+
+# 代码 / 配置：统一 LF
+*.js       text eol=lf
+*.mjs      text eol=lf
+*.cjs      text eol=lf
+*.json     text eol=lf
+*.css      text eol=lf
+*.html     text eol=lf
+*.md       text eol=lf diff=markdown
+*.yml      text eol=lf
+*.yaml     text eol=lf
+*.py       text eol=lf
+*.ps1      text eol=lf
+# SVG 本质是 XML 文本，也走 LF
+*.svg      text eol=lf
+
+# Windows 批处理：必须 CRLF（部分 CMD 场景下纯 LF 解析异常）
+*.bat      text eol=crlf
+*.cmd      text eol=crlf
+
+# 纯二进制：不做换行转换，diff 也不展开
+*.png      binary
+*.jpg      binary
+*.jpeg     binary
+*.gif      binary
+*.ico      binary
+*.webp     binary
+*.woff     binary
+*.woff2    binary
+*.ttf      binary
+*.eot      binary
+*.otf      binary
+*.zip      binary
+*.pdf      binary
+# sqlite 等数据库文件
+*.db       binary
+*.db-wal   binary
+*.db-shm   binary
+
+# 运行时大文件 / 日志 / 上传产物 / 依赖：diff 不展开
+data/uploads/**              -diff linguist-generated
+data/*.log                   -diff linguist-generated
+data/*.out.log               -diff linguist-generated
+node_modules/**              -diff linguist-generated
+scripts/__pycache__/**       -diff linguist-generated

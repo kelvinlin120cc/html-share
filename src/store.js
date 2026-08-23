@@ -66,6 +66,24 @@ function hasShare(id) {
   return shares.some((s) => s.id === id);
 }
 
+// 按本地文件路径查找已有、未过期的分享（用于同一路径复用链接，不重复生成）
+function findShareByPath(rootDir, entry) {
+  const normRoot = path.resolve(rootDir || '');
+  const normEntry = (entry || '').replace(/\\/g, '/');
+  for (let i = shares.length - 1; i >= 0; i--) {
+    const s = shares[i];
+    if (!s || s.source === 'upload') continue; // 上传沙盒分享不参与本地路径去重
+    if (isExpired(s)) continue;
+    try {
+      if (path.resolve(s.rootDir || '') === normRoot &&
+          (s.entry || '').replace(/\\/g, '/') === normEntry) {
+        return { ...s };
+      }
+    } catch (e) { /* 路径异常跳过 */ }
+  }
+  return null;
+}
+
 function addShare(share) {
   shares.push(share);
   persistShares();
@@ -101,6 +119,7 @@ module.exports = {
   listShares,
   getShare,
   hasShare,
+  findShareByPath,
   addShare,
   updateShare,
   removeShare,

@@ -6,6 +6,9 @@ const store = require('./store');
 const { verifyPassword, signToken, verifyToken } = require('./auth');
 const { safeResolve } = require('./fsbrowse');
 
+// 注意：可视化编辑器（/editor、/api/editor/publish 等）已统一收敛到管理端 8787。
+// 公共端 8788 只负责 /s/:id/ 分享内容服务，绝不暴露编辑器或任何写接口。
+
 const MIME = {
   '.html': 'text/html; charset=utf-8',
   '.htm': 'text/html; charset=utf-8',
